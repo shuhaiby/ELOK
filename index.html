@@ -1,0 +1,1074 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ELOK — Simulasi 3D Bio-Filter Bertingkat Pengolahan Limbah Batik</title>
+  <style>
+    :root {
+      --bg-dark: #090e12;
+      --panel-bg: rgba(13, 21, 27, 0.84);
+      --border-color: rgba(56, 189, 248, 0.22);
+      --accent-emerald: #10b981;
+      --accent-cyan: #06b6d4;
+      --accent-amber: #f59e0b;
+      --accent-magenta: #ec4899;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+
+    body {
+      background-color: var(--bg-dark);
+      color: var(--text-main);
+      overflow: hidden;
+      width: 100vw;
+      height: 100vh;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+    }
+
+    /* Header HUD */
+    .hud-header {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      right: 16px;
+      z-index: 10;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .brand-card {
+      background: var(--panel-bg);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border-color);
+      border-radius: 14px;
+      padding: 14px 18px;
+      pointer-events: auto;
+      max-width: 440px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+    }
+
+    .badge-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .badge {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.16);
+      color: var(--accent-emerald);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      text-transform: uppercase;
+    }
+
+    .badge.secondary {
+      background: rgba(6, 182, 212, 0.14);
+      color: var(--accent-cyan);
+      border-color: rgba(6, 182, 212, 0.3);
+    }
+
+    .brand-card h1 {
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: #fff;
+    }
+
+    .brand-card p {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      line-height: 1.45;
+      margin-top: 4px;
+    }
+
+    /* Telemetry Strip */
+    .telemetry-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(115px, 1fr));
+      gap: 10px;
+      pointer-events: auto;
+    }
+
+    .metric-card {
+      background: var(--panel-bg);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 10px 14px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    .metric-label {
+      font-size: 10.5px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .metric-value {
+      font-size: 17px;
+      font-weight: 700;
+      margin-top: 3px;
+      color: #fff;
+    }
+
+    .metric-sub {
+      font-size: 11px;
+      color: var(--accent-emerald);
+      margin-top: 2px;
+    }
+
+    /* Stage Inspector Panel (Right) */
+    .inspector-panel {
+      position: fixed;
+      top: 108px;
+      right: 16px;
+      width: 330px;
+      max-height: calc(100vh - 205px);
+      overflow-y: auto;
+      background: var(--panel-bg);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border-color);
+      border-radius: 14px;
+      padding: 16px;
+      z-index: 10;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+    }
+
+    .inspector-title {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--accent-cyan);
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .inspector-panel h2 {
+      font-size: 16px;
+      font-weight: 700;
+      margin-bottom: 8px;
+      line-height: 1.3;
+    }
+
+    .inspector-panel p {
+      font-size: 12.5px;
+      color: #cbd5e1;
+      line-height: 1.55;
+      margin-bottom: 12px;
+    }
+
+    .spec-list {
+      list-style: none;
+      border-top: 1px solid rgba(148, 163, 184, 0.16);
+      padding-top: 10px;
+      margin-bottom: 12px;
+    }
+
+    .spec-list li {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .spec-list li strong {
+      color: var(--text-main);
+      font-weight: 600;
+      text-align: right;
+    }
+
+    .action-btn {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(16, 185, 129, 0.45);
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.22), rgba(6, 182, 212, 0.18));
+      color: #fff;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      margin-top: 4px;
+    }
+
+    .action-btn:hover {
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.35), rgba(6, 182, 212, 0.3));
+      transform: translateY(-1px);
+    }
+
+    .action-btn.amber {
+      border-color: rgba(245, 158, 11, 0.5);
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.24), rgba(217, 119, 6, 0.16));
+    }
+
+    /* Bottom Dock Controls */
+    .bottom-dock {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      background: var(--panel-bg);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border-color);
+      border-radius: 16px;
+      padding: 8px 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: center;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+      max-width: 95vw;
+    }
+
+    .dock-btn {
+      background: rgba(30, 41, 59, 0.7);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      color: #e2e8f0;
+      padding: 8px 12px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      white-space: nowrap;
+    }
+
+    .dock-btn:hover {
+      border-color: var(--accent-cyan);
+      color: #fff;
+    }
+
+    .dock-btn.active {
+      background: rgba(6, 182, 212, 0.24);
+      border-color: var(--accent-cyan);
+      color: #fff;
+      box-shadow: 0 0 14px rgba(6, 182, 212, 0.25);
+    }
+
+    .divider {
+      width: 1px;
+      height: 24px;
+      background: rgba(148, 163, 184, 0.25);
+      margin: 0 2px;
+    }
+
+    /* 3D Floating Labels */
+    .label-3d {
+      position: fixed;
+      z-index: 5;
+      pointer-events: none;
+      background: rgba(9, 14, 18, 0.85);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      color: #f8fafc;
+      padding: 4px 9px;
+      border-radius: 8px;
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+      transform: translate(-50%, -50%);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+      transition: opacity 0.2s;
+    }
+
+    .label-3d span {
+      display: block;
+      font-size: 9.5px;
+      color: var(--accent-emerald);
+      font-weight: 500;
+    }
+
+    /* Legend */
+    .legend-box {
+      position: fixed;
+      bottom: 78px;
+      left: 16px;
+      z-index: 9;
+      background: var(--panel-bg);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 10px 14px;
+      font-size: 11.5px;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 5px;
+      color: #cbd5e1;
+    }
+
+    .legend-item:last-child {
+      margin-bottom: 0;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    @media (max-width: 960px) {
+      .telemetry-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .inspector-panel {
+        top: auto;
+        bottom: 76px;
+        right: 12px;
+        width: 290px;
+        max-height: 220px;
+      }
+      .legend-box {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <!-- Top HUD -->
+  <div class="hud-header">
+    <div class="brand-card">
+      <div class="badge-row">
+        <span class="badge">YESC 2026 • SMAN 1 Medan</span>
+        <span class="badge secondary">Tim BaTicTacToe</span>
+      </div>
+      <h1>ELOK: Bio-Filter Bertingkat 3D</h1>
+      <p>
+        <em>Ecological Limestone &amp; Organic Biochar Kit</em> — Menara vertikal modular nir-listrik (tapak 30×30 cm) dengan <em>Quick-Release Cartridge</em> untuk remediasi limbah cair UMKM batik.
+      </p>
+    </div>
+
+    <div class="telemetry-grid">
+      <div class="metric-card">
+        <div class="metric-label">Kekeruhan &amp; Warna</div>
+        <div class="metric-value">&gt; 80% Turun</div>
+        <div class="metric-sub">Adsorpsi Biochar Azo</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Derajat Keasaman</div>
+        <div class="metric-value">pH 6,5 – 7,5</div>
+        <div class="metric-sub">Penyangga Batu Kapur</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Residu Lilin Malam</div>
+        <div class="metric-value">0% Lolos</div>
+        <div class="metric-sub">Daur Ulang (Reuse)</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Energi &amp; Biaya Unit</div>
+        <div class="metric-value">0 Watt</div>
+        <div class="metric-sub">Gravitasi • Rp150–200 rb</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right Stage Inspector -->
+  <aside class="inspector-panel" id="inspector-panel">
+    <div class="inspector-title" id="stage-tag">Tinjauan Sistem Keseluruhan</div>
+    <h2 id="stage-title">Menara Vertikal Modular 3 Tingkat</h2>
+    <p id="stage-desc">
+      Sistem filtrasi <em>point-of-source</em> yang dipasang langsung di bawah bak pencucian pengrajin batik. Mengandalkan gaya gravitasi bumi sepenuhnya tanpa pompa listrik untuk mencegah penyumbatan drainase akibat pembekuan lilin malam dan pencemaran zat warna sintetis azo.
+    </p>
+    <ul class="spec-list" id="stage-specs">
+      <li><span>Dimensi Tapak</span><strong>30 × 30 cm</strong></li>
+      <li><span>Konsumsi Listrik</span><strong>0 kWh (Gravitasi Murni)</strong></li>
+      <li><span>Material Utama</span><strong>Drum Bekas &amp; Limbah Tani</strong></li>
+      <li><span>Estimasi Biaya</span><strong>Rp150.000 – Rp200.000</strong></li>
+    </ul>
+    <div id="stage-action-container">
+      <button class="action-btn" onclick="toggleExplode()">Aktifkan Tampilan Terurai (Exploded View)</button>
+    </div>
+  </aside>
+
+  <!-- Flow Legend -->
+  <div class="legend-box">
+    <div class="legend-item"><span class="dot" style="background:#ec4899;"></span> Limbah Pewarna Azo Pekat (Inlet)</div>
+    <div class="legend-item"><span class="dot" style="background:#f59e0b;"></span> Lelehan &amp; Gumpalan Lilin Malam</div>
+    <div class="legend-item"><span class="dot" style="background:#38bdf8;"></span> Air Terklarifikasi (Pasca-Biochar)</div>
+    <div class="legend-item"><span class="dot" style="background:#10b981;"></span> Output Jernih &amp; pH Netral (6,5–7,5)</div>
+  </div>
+
+  <!-- Floating 3D Labels -->
+  <div class="label-3d" id="lbl-stage1">Tahap 1: Wax Trap &amp; Scraper Basket<span>Koagulasi Termal &amp; Penjebak Lilin</span></div>
+  <div class="label-3d" id="lbl-stage2">Tahap 2: Quick-Release Biochar Cartridge<span>Adsorpsi Kromofor Azo &amp; Logam Berat</span></div>
+  <div class="label-3d" id="lbl-stage3">Tahap 3: Buffer Kalsit &amp; Fitoremediasi<span>Penyangga pH &amp; Apu-Apu / Eceng Gondok</span></div>
+  <div class="label-3d" id="lbl-outlet">Output: Air Jernih &amp; pH Netral<span>Aman ke Saluran Drainase</span></div>
+
+  <!-- Bottom Control Dock -->
+  <div class="bottom-dock">
+    <button class="dock-btn active" data-view="overview" onclick="selectView('overview', this)">Semua Tingkat</button>
+    <button class="dock-btn" data-view="stage1" onclick="selectView('stage1', this)">1. Wax Trap</button>
+    <button class="dock-btn" data-view="stage2" onclick="selectView('stage2', this)">2. Biochar Cartridge</button>
+    <button class="dock-btn" data-view="stage3" onclick="selectView('stage3', this)">3. Kalsit &amp; Fitoremediasi</button>
+    <div class="divider"></div>
+    <button class="dock-btn" id="btn-explode" onclick="toggleExplode()">Mode Terurai</button>
+    <button class="dock-btn" id="btn-flow" onclick="toggleFlow()">Jeda Aliran</button>
+  </div>
+
+  <!-- Three.js & OrbitControls via CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <script>
+    // --- Scene, Camera, Renderer Setup ---
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x090e12);
+    scene.fog = new THREE.FogExp2(0x090e12, 0.032);
+
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.position.set(7.2, 4.6, 8.6);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.appendChild(renderer.domElement);
+
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.target.set(0, 0.4, 0);
+    controls.minDistance = 4;
+    controls.maxDistance = 18;
+
+    // --- Lighting ---
+    const ambientLight = new THREE.AmbientLight(0xdbeafe, 0.65);
+    scene.add(ambientLight);
+
+    const dirLight = new THREE.DirectionalLight(0xffffff, 1.15);
+    dirLight.position.set(6, 12, 8);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.width = 1024;
+    dirLight.shadow.mapSize.height = 1024;
+    scene.add(dirLight);
+
+    const rimLight = new THREE.PointLight(0x06b6d4, 0.9, 20);
+    rimLight.position.set(-6, 3, -5);
+    scene.add(rimLight);
+
+    const ecoLight = new THREE.PointLight(0x10b981, 0.75, 16);
+    ecoLight.position.set(4, -2, 5);
+    scene.add(ecoLight);
+
+    // --- Floor Grid ---
+    const gridHelper = new THREE.GridHelper(18, 24, 0x1e293b, 0x0f172a);
+    gridHelper.position.y = -3.4;
+    scene.add(gridHelper);
+
+    // --- Materials ---
+    const glassMat = new THREE.MeshPhysicalMaterial({
+      color: 0xe0f2fe,
+      transparent: true,
+      opacity: 0.22,
+      roughness: 0.12,
+      metalness: 0.05,
+      transmission: 0.4,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+
+    const frameMat = new THREE.MeshStandardMaterial({
+      color: 0x334155,
+      metalness: 0.65,
+      roughness: 0.35
+    });
+
+    const pipeMat = new THREE.MeshStandardMaterial({
+      color: 0x64748b,
+      metalness: 0.5,
+      roughness: 0.4
+    });
+
+    const wireMeshMat = new THREE.MeshStandardMaterial({
+      color: 0x94a3b8,
+      wireframe: true,
+      transparent: true,
+      opacity: 0.75
+    });
+
+    const waxMat = new THREE.MeshStandardMaterial({
+      color: 0xf59e0b,
+      roughness: 0.45,
+      metalness: 0.05
+    });
+
+    const biocharMat = new THREE.MeshStandardMaterial({
+      color: 0x18181b,
+      roughness: 0.85,
+      metalness: 0.15
+    });
+
+    const limestoneMat = new THREE.MeshStandardMaterial({
+      color: 0xf1f5f9,
+      roughness: 0.7,
+      metalness: 0.05
+    });
+
+    // --- Tower Groups ---
+    const towerGroup = new THREE.Group();
+    scene.add(towerGroup);
+
+    const tier1Group = new THREE.Group(); // Y base = 2.2
+    const tier2Group = new THREE.Group(); // Y base = 0.2
+    const tier3Group = new THREE.Group(); // Y base = -2.0
+    towerGroup.add(tier1Group, tier2Group, tier3Group);
+
+    const basePositions = { t1: 2.2, t2: 0.2, t3: -2.0 };
+    tier1Group.position.y = basePositions.t1;
+    tier2Group.position.y = basePositions.t2;
+    tier3Group.position.y = basePositions.t3;
+
+    // Helper: Build Tank Box + Frame
+    function createTank(group, w, h, d, liquidColor, liquidLevelRatio) {
+      // Translucent Walls
+      const boxGeo = new THREE.BoxGeometry(w, h, d);
+      const boxMesh = new THREE.Mesh(boxGeo, glassMat);
+      group.add(boxMesh);
+
+      // Edge Frame
+      const edges = new THREE.EdgesGeometry(boxGeo);
+      const line = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.45 }));
+      group.add(line);
+
+      // Liquid Volume
+      const liqH = h * liquidLevelRatio;
+      const liqGeo = new THREE.BoxGeometry(w * 0.96, liqH, d * 0.96);
+      const liqMat = new THREE.MeshPhysicalMaterial({
+        color: liquidColor,
+        transparent: true,
+        opacity: 0.42,
+        roughness: 0.15,
+        depthWrite: false
+      });
+      const liqMesh = new THREE.Mesh(liqGeo, liqMat);
+      liqMesh.position.y = -h / 2 + liqH / 2 + 0.02;
+      group.add(liqMesh);
+
+      return liqMesh;
+    }
+
+    // ==========================================
+    // TIER 1: WAX TRAP & TILTED SCRAPER BASKET
+    // ==========================================
+    createTank(tier1Group, 2.5, 1.3, 2.5, 0xdb2777, 0.68);
+
+    // Inlet Pipe (Top Left)
+    const inletPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 1.1, 16), pipeMat);
+    inletPipe.rotation.z = Math.PI / 2;
+    inletPipe.position.set(-1.65, 0.42, 0);
+    tier1Group.add(inletPipe);
+
+    // Baffle Plate (Thermal Cooling Divider)
+    const baffle = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.95, 2.38), frameMat);
+    baffle.position.set(-0.25, 0.12, 0);
+    tier1Group.add(baffle);
+
+    // Tilted Scraper Basket (Keranjang Kawat Miring)
+    const basketGroup = new THREE.Group();
+    basketGroup.position.set(-0.72, 0.18, 0);
+    basketGroup.rotation.z = -0.38;
+    const basketBox = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.42, 1.9), wireMeshMat);
+    const basketRim = new THREE.LineSegments(
+      new THREE.EdgesGeometry(new THREE.BoxGeometry(0.85, 0.42, 1.9)),
+      new THREE.LineBasicMaterial({ color: 0xfbbf24 })
+    );
+    basketGroup.add(basketBox, basketRim);
+    tier1Group.add(basketGroup);
+
+    // Floating Coagulated Wax Chunks (Bongkahan Lilin Malam)
+    const waxChunks = [];
+    const waxPositions = [
+      [-0.78, 0.34, -0.45],
+      [-0.65, 0.38, 0.25],
+      [-0.82, 0.31, 0.58],
+      [-0.58, 0.36, -0.1],
+      [-0.45, 0.33, 0.42]
+    ];
+    waxPositions.forEach((pos, idx) => {
+      const geo = new THREE.DodecahedronGeometry(0.16 + (idx % 3) * 0.03, 1);
+      geo.scale(1.3, 0.55, 1.1);
+      const chunk = new THREE.Mesh(geo, waxMat);
+      chunk.position.set(pos[0], pos[1], pos[2]);
+      chunk.userData = { origPos: chunk.position.clone() };
+      tier1Group.add(chunk);
+      waxChunks.push(chunk);
+    });
+
+    // Downspout Pipe 1 -> 2
+    const downPipe1 = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.85, 16), pipeMat);
+    downPipe1.position.set(0.75, -0.95, 0);
+    tier1Group.add(downPipe1);
+
+    // ==========================================
+    // TIER 2: QUICK-RELEASE BIOCHAR CARTRIDGE
+    // ==========================================
+    createTank(tier2Group, 2.5, 1.5, 2.5, 0x6366f1, 0.72);
+
+    // Quick-Release Cartridge Assembly (Animatable)
+    const cartridgeGroup = new THREE.Group();
+    tier2Group.add(cartridgeGroup);
+
+    // Micro-mesh Cylinder
+    const cartCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 1.15, 20, 4, true), wireMeshMat);
+    cartridgeGroup.add(cartCyl);
+
+    const cartCapTop = new THREE.Mesh(new THREE.CylinderGeometry(0.64, 0.64, 0.06, 20), frameMat);
+    cartCapTop.position.y = 0.58;
+    const cartCapBot = new THREE.Mesh(new THREE.CylinderGeometry(0.64, 0.64, 0.06, 20), frameMat);
+    cartCapBot.position.y = -0.58;
+    cartridgeGroup.add(cartCapTop, cartCapBot);
+
+    // Pull Ring Handle (Tali / Cincin Pengait)
+    const handleRing = new THREE.Mesh(
+      new THREE.TorusGeometry(0.16, 0.03, 10, 24),
+      new THREE.MeshStandardMaterial({ color: 0x10b981, metalness: 0.4, roughness: 0.3 })
+    );
+    handleRing.position.y = 0.76;
+    cartridgeGroup.add(handleRing);
+
+    // Activated Biochar Pellets inside Cartridge
+    const pelletGeo = new THREE.DodecahedronGeometry(0.085, 0);
+    for (let i = 0; i < 85; i++) {
+      const r = Math.random() * 0.48;
+      const theta = Math.random() * Math.PI * 2;
+      const y = (Math.random() - 0.5) * 0.98;
+      const pellet = new THREE.Mesh(pelletGeo, biocharMat);
+      pellet.position.set(Math.cos(theta) * r, y, Math.sin(theta) * r);
+      pellet.rotation.set(Math.random() * 3, Math.random() * 3, 0);
+      cartridgeGroup.add(pellet);
+    }
+
+    // Downspout Pipe 2 -> 3
+    const downPipe2 = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.85, 16), pipeMat);
+    downPipe2.position.set(-0.75, -1.05, 0);
+    tier2Group.add(downPipe2);
+
+    // ==========================================
+    // TIER 3: LIMESTONE BUFFER & PHYTOREMEDIATION
+    // ==========================================
+    createTank(tier3Group, 3.6, 1.35, 2.5, 0x10b981, 0.68);
+
+    // Sub-compartment Divider (Limestone left -> Phytoremediation right)
+    const subBaffle = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.85, 2.38), frameMat);
+    subBaffle.position.set(-0.35, -0.15, 0);
+    tier3Group.add(subBaffle);
+
+    // Crushed Limestone Pebbles (Hamparan Batu Kapur)
+    const stoneGeo = new THREE.DodecahedronGeometry(0.14, 0);
+    for (let i = 0; i < 65; i++) {
+      const stone = new THREE.Mesh(stoneGeo, limestoneMat);
+      stone.position.set(
+        -1.55 + Math.random() * 1.1,
+        -0.55 + Math.random() * 0.35,
+        -1.0 + Math.random() * 2.0
+      );
+      stone.scale.set(1.2, 0.75, 1.0);
+      stone.rotation.set(Math.random(), Math.random(), Math.random());
+      tier3Group.add(stone);
+    }
+
+    // Aquatic Hyperaccumulator Plants (Apu-Apu & Eceng Gondok)
+    const plantsGroup = new THREE.Group();
+    tier3Group.add(plantsGroup);
+
+    const leafMat1 = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.45 });
+    const leafMat2 = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.4 });
+    const rootMat = new THREE.MeshBasicMaterial({ color: 0xd1fae5, transparent: true, opacity: 0.55 });
+
+    function createAquaticPlant(x, z, scale) {
+      const p = new THREE.Group();
+      p.position.set(x, 0.24, z);
+      p.scale.setScalar(scale);
+
+      // Rosette Leaves
+      const leafCount = 7;
+      for (let i = 0; i < leafCount; i++) {
+        const angle = (i / leafCount) * Math.PI * 2;
+        const leaf = new THREE.Mesh(
+          new THREE.SphereGeometry(0.18, 10, 8),
+          i % 2 === 0 ? leafMat1 : leafMat2
+        );
+        leaf.scale.set(1.25, 0.28, 0.85);
+        leaf.position.set(Math.cos(angle) * 0.16, 0.05 + (i % 2) * 0.03, Math.sin(angle) * 0.16);
+        leaf.rotation.y = -angle;
+        leaf.rotation.z = 0.22;
+        p.add(leaf);
+      }
+
+      // Fibrous Roots (Akar Serabut)
+      for (let r = 0; r < 6; r++) {
+        const root = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.003, 0.42, 6), rootMat);
+        root.position.set((Math.random() - 0.5) * 0.16, -0.22, (Math.random() - 0.5) * 0.16);
+        root.rotation.z = (Math.random() - 0.5) * 0.25;
+        p.add(root);
+      }
+
+      plantsGroup.add(p);
+      return p;
+    }
+
+    const aquaticPlants = [
+      createAquaticPlant(0.35, -0.55, 1.05),
+      createAquaticPlant(1.05, -0.35, 1.2),
+      createAquaticPlant(0.75, 0.45, 1.1),
+      createAquaticPlant(1.32, 0.52, 0.95),
+      createAquaticPlant(0.18, 0.35, 0.9)
+    ];
+
+    // Clean Water Outlet Pipe (Bottom Right)
+    const outletPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 1.15, 16), pipeMat);
+    outletPipe.rotation.z = Math.PI / 2;
+    outletPipe.position.set(2.2, -0.38, 0);
+    tier3Group.add(outletPipe);
+
+    // Structural Support Pillars (4 Corner Legs)
+    const pillarsGroup = new THREE.Group();
+    towerGroup.add(pillarsGroup);
+    const legCoords = [
+      [-1.32, -1.32],
+      [1.32, -1.32],
+      [-1.32, 1.32],
+      [1.32, 1.32]
+    ];
+    legCoords.forEach(([lx, lz]) => {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.09, 6.2, 0.09), frameMat);
+      leg.position.set(lx, -0.25, lz);
+      pillarsGroup.add(leg);
+    });
+
+    // ==========================================
+    // ANIMATED WASTEWATER PARTICLES
+    // ==========================================
+    const particleCount = 240;
+    const particles = [];
+    const pGeo = new THREE.SphereGeometry(0.048, 8, 8);
+
+    for (let i = 0; i < particleCount; i++) {
+      const mat = new THREE.MeshBasicMaterial({ color: 0xec4899 });
+      const mesh = new THREE.Mesh(pGeo, mat);
+      const progress = Math.random();
+      const offsetZ = (Math.random() - 0.5) * 1.4;
+      const offsetX = (Math.random() - 0.5) * 0.45;
+      mesh.userData = {
+        progress,
+        speed: 0.0022 + Math.random() * 0.0012,
+        offsetX,
+        offsetZ,
+        isWax: i % 6 === 0
+      };
+      scene.add(mesh);
+      particles.push(mesh);
+    }
+
+    function updateParticles(dt) {
+      const t1Y = tier1Group.position.y;
+      const t2Y = tier2Group.position.y;
+      const t3Y = tier3Group.position.y;
+
+      particles.forEach((p) => {
+        const d = p.userData;
+        d.progress += d.speed;
+        if (d.progress > 1) d.progress -= 1;
+
+        const t = d.progress;
+        let x = 0, y = 0, z = d.offsetZ * 0.6;
+
+        if (t < 0.12) {
+          // Inlet entry
+          const local = t / 0.12;
+          x = -2.1 + local * 1.35;
+          y = t1Y + 0.42 - local * 0.15;
+          p.material.color.setHex(d.isWax ? 0xf59e0b : 0xec4899);
+        } else if (t < 0.34) {
+          // Inside Tier 1 (Wax Trap)
+          const local = (t - 0.12) / 0.22;
+          if (d.isWax) {
+            // Wax floats and gets trapped in scraper basket
+            x = -0.75 + Math.sin(local * 6) * 0.22;
+            y = t1Y + 0.28 + Math.sin(local * 4) * 0.04;
+            p.material.color.setHex(0xf59e0b);
+          } else {
+            // Wastewater passes under baffle to downspout
+            x = -0.75 + local * 1.5;
+            y = t1Y + 0.25 - Math.sin(local * Math.PI) * 0.45 - local * 0.55;
+            p.material.color.setHex(0xd946ef);
+          }
+        } else if (t < 0.42) {
+          // Downspout 1 -> 2
+          const local = (t - 0.34) / 0.08;
+          x = 0.75 + d.offsetX * 0.12;
+          y = (t1Y - 0.55) * (1 - local) + (t2Y + 0.55) * local;
+          z = d.offsetZ * 0.12;
+          p.material.color.setHex(0xc026d3);
+        } else if (t < 0.66) {
+          // Through Biochar Cartridge (Color clarification!)
+          const local = (t - 0.42) / 0.24;
+          x = 0.75 * (1 - local * 0.85) + d.offsetX * 0.65;
+          y = t2Y + 0.55 - local * 1.15;
+          // Color transition: Magenta -> Indigo -> Cyan
+          const c = new THREE.Color(0xc026d3).lerp(new THREE.Color(0x38bdf8), local);
+          p.material.color.copy(c);
+        } else if (t < 0.74) {
+          // Downspout 2 -> 3
+          const local = (t - 0.66) / 0.08;
+          x = -0.75 + d.offsetX * 0.12;
+          y = (t2Y - 0.65) * (1 - local) + (t3Y + 0.45) * local;
+          z = d.offsetZ * 0.12;
+          p.material.color.setHex(0x38bdf8);
+        } else if (t < 0.92) {
+          // Limestone Buffer -> Phytoremediation Polish
+          const local = (t - 0.74) / 0.18;
+          x = -1.1 + local * 2.75;
+          y = t3Y - 0.28 + Math.sin(local * Math.PI) * 0.32;
+          const c = new THREE.Color(0x38bdf8).lerp(new THREE.Color(0x10b981), local);
+          p.material.color.copy(c);
+        } else {
+          // Clean Outlet Pipe
+          const local = (t - 0.92) / 0.08;
+          x = 1.65 + local * 1.15;
+          y = t3Y - 0.38 - local * 0.12;
+          z = d.offsetZ * 0.12;
+          p.material.color.setHex(0x10b981);
+        }
+
+        p.position.set(x, y, z);
+      });
+    }
+
+    // ==========================================
+    // INTERACTIVE STATES & CAMERA PRESETS
+    // ==========================================
+    let isExploded = false;
+    let isFlowing = true;
+    let cartridgePulled = false;
+    let waxScraped = false;
+
+    let targetCamPos = new THREE.Vector3(7.2, 4.6, 8.6);
+    let targetLookAt = new THREE.Vector3(0, 0.4, 0);
+
+    const viewContent = {
+      overview: {
+        tag: 'Tinjauan Sistem Keseluruhan',
+        title: 'Menara Vertikal Modular 3 Tingkat',
+        desc: 'Sistem filtrasi point-of-source yang dipasang langsung di bawah bak pencucian pengrajin batik. Mengandalkan gaya gravitasi bumi sepenuhnya tanpa pompa listrik untuk mencegah penyumbatan drainase akibat pembekuan lilin malam dan pencemaran zat warna sintetis azo.',
+        specs: [
+          ['Dimensi Tapak', '30 × 30 cm'],
+          ['Konsumsi Listrik', '0 kWh (Gravitasi Murni)'],
+          ['Material Utama', 'Drum Bekas & Limbah Tani'],
+          ['Estimasi Biaya', 'Rp150.000 – Rp200.000']
+        ],
+        actionHtml: `<button class="action-btn" onclick="toggleExplode()">Aktifkan / Matikan Mode Terurai</button>`,
+        cam: [7.2, 4.6, 8.6],
+        look: [0, 0.4, 0]
+      },
+      stage1: {
+        tag: 'Tahap 1 • Pemisahan Termomekanis',
+        title: 'Wax Trap & Tilted Scraper Basket',
+        desc: 'Air limbah panas sisa pelorotan dialirkan melewati sekat (baffle plate). Penurunan suhu udara memicu koagulasi termal sehingga lilin malam bermassa jenis rendah mengapung dan terjebak pada keranjang kawat miring untuk dikerok dan dilelehkan kembali (reuse).',
+        specs: [
+          ['Mekanisme', 'Koagulasi Termal & Gravitasi'],
+          ['Komponen Kunci', 'Baffle Plate & Scraper Basket'],
+          ['Efisiensi Lilin', 'Bebas Partikel Lilin Padat'],
+          ['Nilai Sirkular', 'Lilin Malam Siap Pakai Ulang']
+        ],
+        actionHtml: `<button class="action-btn amber" onclick="toggleWaxScrape()">Simulasi Kerok &amp; Angkat Lilin Malam</button>`,
+        cam: [4.2, 3.8, 4.5],
+        look: [-0.4, 2.3, 0]
+      },
+      stage2: {
+        tag: 'Tahap 2 • Remediasi Kimiawi-Fisika',
+        title: 'Quick-Release Biochar Cartridge',
+        desc: 'Air bebas lilin menembus media arang hayati (biochar sekam padi/tempurung kelapa) teraktivasi termal di dalam kantong jaring mikro. Pori mikroskopis mengikat gugus kromofor zat warna azo dan logam berat, serta mudah ditarik untuk regenerasi termal saat jenuh.',
+        specs: [
+          ['Media Adsorben', 'Biochar Teraktivasi Termal'],
+          ['Penurunan Kekeruhan', '> 80% Lebih Jernih'],
+          ['Desain Perawatan', 'Kantong Jaring Quick-Release'],
+          ['Regenerasi Media', 'Desorpsi Termal (Penjemuran)']
+        ],
+        actionHtml: `<button class="action-btn" onclick="toggleCartridge()">Tarik / Pasang Quick-Release Cartridge</button>`,
+        cam: [4.0, 1.5, 4.4],
+        look: [0, 0.3, 0]
+      },
+      stage3: {
+        tag: 'Tahap 3 • Penyangga pH & Biologis',
+        title: 'Buffer Kalsit & Fitoremediasi',
+        desc: 'Hamparan batu kapur (limestone) menetralisir fluktuasi ekstrem keasaman limbah agar mencegah pH shock pada tanaman. Selanjutnya, akar serabut Apu-Apu (Pistia stratiotes) dan Eceng Gondok (Eichhornia crassipes) menyerap polutan mikro serta meningkatkan oksigen terlarut.',
+        specs: [
+          ['Penyangga pH', 'Batu Kapur (CaCO₃) Alami'],
+          ['Target pH Output', 'Netral (pH 6,5 – 7,5)'],
+          ['Vegetasi Air', 'Apu-Apu & Eceng Gondok'],
+          ['Kualitas Akhir', 'Aman Disalurkan ke Badan Air']
+        ],
+        actionHtml: `<button class="action-btn" onclick="selectView('overview', document.querySelector('[data-view=overview]'))">Kembali ke Tampilan Menara</button>`,
+        cam: [4.6, -0.3, 5.2],
+        look: [0.2, -1.9, 0]
+      }
+    };
+
+    function selectView(key, btnEl) {
+      document.querySelectorAll('.dock-btn[data-view]').forEach(b => b.classList.remove('active'));
+      if (btnEl) btnEl.classList.add('active');
+
+      const data = viewContent[key];
+      document.getElementById('stage-tag').textContent = data.tag;
+      document.getElementById('stage-title').textContent = data.title;
+      document.getElementById('stage-desc').textContent = data.desc;
+
+      const specsEl = document.getElementById('stage-specs');
+      specsEl.innerHTML = data.specs
+        .map(([k, v]) => `<li><span>${k}</span><strong>${v}</strong></li>`)
+        .join('');
+
+      document.getElementById('stage-action-container').innerHTML = data.actionHtml;
+
+      targetCamPos.set(...data.cam);
+      targetLookAt.set(...data.look);
+    }
+
+    function toggleExplode() {
+      isExploded = !isExploded;
+      const btn = document.getElementById('btn-explode');
+      btn.classList.toggle('active', isExploded);
+      btn.textContent = isExploded ? 'Satukan Menara' : 'Mode Terurai';
+    }
+
+    function toggleFlow() {
+      isFlowing = !isFlowing;
+      const btn = document.getElementById('btn-flow');
+      btn.classList.toggle('active', !isFlowing);
+      btn.textContent = isFlowing ? 'Jeda Aliran' : 'Lanjutkan Aliran';
+    }
+
+    function toggleCartridge() {
+      cartridgePulled = !cartridgePulled;
+    }
+
+    function toggleWaxScrape() {
+      waxScraped = !waxScraped;
+    }
+
+    // --- 3D Floating Label Projection ---
+    const labelMap = [
+      { id: 'lbl-stage1', getPos: () => new THREE.Vector3(-1.55, tier1Group.position.y + 0.55, 1.25) },
+      { id: 'lbl-stage2', getPos: () => new THREE.Vector3(1.55, tier2Group.position.y + 0.45, 1.25) },
+      { id: 'lbl-stage3', getPos: () => new THREE.Vector3(-1.85, tier3Group.position.y + 0.45, 1.25) },
+      { id: 'lbl-outlet', getPos: () => new THREE.Vector3(2.85, tier3Group.position.y - 0.35, 0) }
+    ];
+
+    function updateLabels() {
+      labelMap.forEach(({ id, getPos }) => {
+        const el = document.getElementById(id);
+        const pos = getPos();
+        pos.project(camera);
+
+        if (pos.z > 1) {
+          el.style.opacity = '0';
+          return;
+        }
+        el.style.opacity = '1';
+        const x = (pos.x * 0.5 + 0.5) * window.innerWidth;
+        const y = (-pos.y * 0.5 + 0.5) * window.innerHeight;
+        el.style.left = `${x}px`;
+        el.style.top = `${y}px`;
+      });
+    }
+
+    // --- Main Animation Loop ---
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const elapsed = clock.getElapsedTime();
+
+      // Smooth Camera Transitions
+      camera.position.lerp(targetCamPos, 0.045);
+      controls.target.lerp(targetLookAt, 0.06);
+      controls.update();
+
+      // Exploded View Tier Offsets
+      const t1TargetY = isExploded ? 3.2 : basePositions.t1;
+      const t2TargetY = isExploded ? 0.2 : basePositions.t2;
+      const t3TargetY = isExploded ? -2.9 : basePositions.t3;
+
+      tier1Group.position.y += (t1TargetY - tier1Group.position.y) * 0.08;
+      tier2Group.position.y += (t2TargetY - tier2Group.position.y) * 0.08;
+      tier3Group.position.y += (t3TargetY - tier3Group.position.y) * 0.08;
+
+      pillarsGroup.visible = !isExploded;
+
+      // Quick-Release Cartridge Pull Animation
+      const cartTargetY = cartridgePulled ? 1.55 : 0;
+      const cartTargetZ = cartridgePulled ? 1.35 : 0;
+      cartridgeGroup.position.y += (cartTargetY - cartridgeGroup.position.y) * 0.09;
+      cartridgeGroup.position.z += (cartTargetZ - cartridgeGroup.position.z) * 0.09;
+
+      // Wax Scraper Lift Animation
+      waxChunks.forEach((chunk, i) => {
+        const orig = chunk.userData.origPos;
+        const targetX = waxScraped ? -1.45 : orig.x;
+        const targetY = waxScraped ? 1.15 + i * 0.05 : orig.y + Math.sin(elapsed * 2 + i) * 0.02;
+        const targetZ = waxScraped ? 0.95 + (i - 2) * 0.14 : orig.z;
+        chunk.position.x += (targetX - chunk.position.x) * 0.08;
+        chunk.position.y += (targetY - chunk.position.y) * 0.08;
+        chunk.position.z += (targetZ - chunk.position.z) * 0.08;
+      });
+
+      // Gentle Aquatic Plant Bobbing
+      aquaticPlants.forEach((p, idx) => {
+        p.position.y = 0.24 + Math.sin(elapsed * 1.8 + idx * 1.3) * 0.022;
+        p.rotation.y = Math.sin(elapsed * 0.6 + idx) * 0.15;
+      });
+
+      // Wastewater Flow Particles
+      if (isFlowing) {
+        updateParticles();
+      }
+
+      updateLabels();
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    animate();
+  </script>
+</body>
+</html>
